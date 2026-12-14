@@ -1,6 +1,7 @@
 #include "LDCharacter.h"
 #include "LDHealthComponent.h"
 #include "LDGameMode.h"
+#include "LDSwingPole.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -112,7 +113,7 @@ void ALDCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 
 void ALDCharacter::Move(const FInputActionValue& Value)
 {
-	if (bInputLocked || !Controller)
+	if (bInputLocked || !Controller || IsHanging())
 	{
 		return;
 	}
@@ -128,6 +129,11 @@ void ALDCharacter::Move(const FInputActionValue& Value)
 
 void ALDCharacter::JumpPressed()
 {
+	if (ALDSwingPole* Pole = CurrentPole.Get())
+	{
+		Pole->Release(this, true);
+		return;
+	}
 	if (!bInputLocked)
 	{
 		Jump();
@@ -142,7 +148,7 @@ void ALDCharacter::JumpReleased()
 void ALDCharacter::PunchPressed()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (bInputLocked || Health->IsDead() || (Now - LastPunchTime) < PunchCooldown)
+	if (bInputLocked || IsHanging() || Health->IsDead() || (Now - LastPunchTime) < PunchCooldown)
 	{
 		return;
 	}
@@ -182,6 +188,28 @@ void ALDCharacter::PunchPressed()
 	}
 }
 
+void ALDCharacter::StartHang(ALDSwingPole* Pole, const FVector& HangLocation, const FRotator& Facing)
+{
+	CurrentPole = Pole;
+	StopJumping();
+	UCharacterMovementComponent* MoveComp = GetCharacterMovement();
+	MoveComp->StopMovementImmediately();
+	MoveComp->SetMovementMode(MOVE_Flying);
+	SetActorLocationAndRotation(HangLocation, Facing, false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+void ALDCharacter::StopHang(const FVector& LaunchVelocity)
+{
+	CurrentPole.Reset();
+	GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+	// Count the launch as the first jump, so the double jump is still available.
+	ResetJumpState();
+	if (!LaunchVelocity.IsNearlyZero())
+	{
+		LaunchCharacter(LaunchVelocity, true, true);
+	}
+}
+
 void ALDCharacter::ApplyKnockback(FVector LaunchVelocity, bool bOverrideXY, bool bOverrideZ)
 {
 	LaunchCharacter(LaunchVelocity, bOverrideXY, bOverrideZ);
@@ -215,6 +243,10 @@ void ALDCharacter::TickFlash()
 
 void ALDCharacter::HandleDied()
 {
+	if (ALDSwingPole* Pole = CurrentPole.Get())
+	{
+		Pole->Release(this, false);
+	}
 	bInputLocked = true;
 	GetWorldTimerManager().ClearTimer(FlashTimer);
 	GetWorldTimerManager().ClearTimer(HitStunTimer);
