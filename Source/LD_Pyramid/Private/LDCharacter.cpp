@@ -12,6 +12,10 @@
 #include "InputActionValue.h"
 #include "Engine/LocalPlayer.h"
 #include "TimerManager.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Kismet/GameplayStatics.h"
+#include "Animation/AnimMontage.h"
+#include "DrawDebugHelpers.h"
 
 ALDCharacter::ALDCharacter()
 {
@@ -76,6 +80,10 @@ void ALDCharacter::NotifyControllerChanged()
 			{
 				Subsystem->AddMappingContext(DefaultMappingContext, 0);
 			}
+			if (GameplayMappingContext)
+			{
+				Subsystem->AddMappingContext(GameplayMappingContext, 1);
+			}
 		}
 	}
 }
@@ -94,6 +102,10 @@ void ALDCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		{
 			Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ALDCharacter::JumpPressed);
 			Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ALDCharacter::JumpReleased);
+		}
+		if (PunchAction)
+		{
+			Input->BindAction(PunchAction, ETriggerEvent::Started, this, &ALDCharacter::PunchPressed);
 		}
 	}
 }
@@ -125,6 +137,49 @@ void ALDCharacter::JumpPressed()
 void ALDCharacter::JumpReleased()
 {
 	StopJumping();
+}
+
+void ALDCharacter::PunchPressed()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (bInputLocked || Health->IsDead() || (Now - LastPunchTime) < PunchCooldown)
+	{
+		return;
+	}
+	LastPunchTime = Now;
+
+	if (PunchMontage)
+	{
+		PlayAnimMontage(PunchMontage);
+	}
+
+	const FVector Center = GetActorLocation() + GetActorForwardVector() * PunchReach;
+
+	TArray<TEnumAsByte<EObjectTypeQuery>> ObjectTypes;
+	ObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_WorldStatic));
+	ObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_WorldDynamic));
+	ObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_Pawn));
+	ObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_PhysicsBody));
+
+	TArray<AActor*> Ignore;
+	Ignore.Add(this);
+	TArray<AActor*> Overlapped;
+	UKismetSystemLibrary::SphereOverlapActors(this, Center, PunchRadius, ObjectTypes, nullptr, Ignore, Overlapped);
+
+	bool bHitSomething = false;
+	for (AActor* Target : Overlapped)
+	{
+		if (IsValid(Target) && Target->FindComponentByClass<ULDHealthComponent>())
+		{
+			UGameplayStatics::ApplyDamage(Target, PunchDamage, GetController(), this, nullptr);
+			bHitSomething = true;
+		}
+	}
+
+	if (bShowPunchDebug)
+	{
+		DrawDebugSphere(GetWorld(), Center, PunchRadius, 12, bHitSomething ? FColor::Red : FColor::Yellow, false, 0.25f);
+	}
 }
 
 void ALDCharacter::ApplyKnockback(FVector LaunchVelocity, bool bOverrideXY, bool bOverrideZ)

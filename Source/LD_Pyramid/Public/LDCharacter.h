@@ -8,6 +8,7 @@ class USpringArmComponent;
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
+class UAnimMontage;
 class ULDHealthComponent;
 struct FInputActionValue;
 
@@ -51,6 +52,7 @@ protected:
 	void Move(const FInputActionValue& Value);
 	void JumpPressed();
 	void JumpReleased();
+	void PunchPressed();
 
 	UFUNCTION()
 	void HandleDamaged(int32 NewHealth, int32 Delta);
@@ -79,6 +81,36 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> JumpAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> PunchAction;
+
+	/** Feature-test mappings (punch, etc.), added on top of the template contexts. */
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputMappingContext> GameplayMappingContext;
+
+	/** Distance in front of the character where the punch lands (cm). */
+	UPROPERTY(EditDefaultsOnly, Category = "Tuning|Punch")
+	float PunchReach = 120.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Tuning|Punch")
+	float PunchRadius = 50.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Tuning|Punch")
+	float PunchDamage = 1.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Tuning|Punch")
+	float PunchCooldown = 0.4f;
+
+	/** Draws the punch sphere: yellow on a miss, red on a hit. */
+	UPROPERTY(EditDefaultsOnly, Category = "Tuning|Punch")
+	bool bShowPunchDebug = true;
+
+	/** Optional punch animation (e.g. the Mixamo one, retargeted to the mannequin). */
+	UPROPERTY(EditDefaultsOnly, Category = "Tuning|Punch")
+	TObjectPtr<UAnimMontage> PunchMontage;
+
+	double LastPunchTime = -1000.0;
 
 	/** Seconds between visibility toggles while flashing after a hit. */
 	UPROPERTY(EditDefaultsOnly, Category = "Tuning")
