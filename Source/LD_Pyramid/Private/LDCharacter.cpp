@@ -1,0 +1,195 @@
+#include "LDCharacter.h"
+#include "LDHealthComponent.h"
+#include "LDGameMode.h"
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "InputActionValue.h"
+#include "Engine/LocalPlayer.h"
+#include "TimerManager.h"
+
+ALDCharacter::ALDCharacter()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.f);
+	GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -96.f), FRotator(0.f, -90.f, 0.f));
+
+	// Character faces where it moves; the camera never rotates with it.
+	bUseControllerRotationPitch = false;
+	bUseControllerRotationYaw = false;
+	bUseControllerRotationRoll = false;
+
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	Move->bOrientRotationToMovement = true;
+	Move->RotationRate = FRotator(0.f, 500.f, 0.f);
+	Move->JumpZVelocity = 700.f;
+	Move->GravityScale = 1.75f;
+	Move->AirControl = 0.35f;
+	Move->MaxWalkSpeed = 500.f;
+	Move->MinAnalogWalkSpeed = 20.f;
+	Move->BrakingDecelerationWalking = 2000.f;
+	Move->BrakingDecelerationFalling = 1500.f;
+
+	// Fixed high-angle camera: constant distance, constant pitch,
+	// yaw follows the (never-changing) control rotation so stick-forward = screen-up.
+	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
+	CameraBoom->SetupAttachment(RootComponent);
+	CameraBoom->TargetArmLength = 1600.f;
+	CameraBoom->SetRelativeRotation(FRotator(-55.f, 0.f, 0.f));
+	CameraBoom->bDoCollisionTest = false;
+	CameraBoom->bUsePawnControlRotation = true;
+	CameraBoom->bInheritPitch = false;
+	CameraBoom->bInheritYaw = true;
+	CameraBoom->bInheritRoll = false;
+
+	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
+	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
+	FollowCamera->bUsePawnControlRotation = false;
+
+	Health = CreateDefaultSubobject<ULDHealthComponent>(TEXT("Health"));
+	Health->MaxHealth = 3;
+	Health->InvulnerableTime = 0.2f;
+}
+
+void ALDCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	Health->OnDamaged.AddDynamic(this, &ALDCharacter::HandleDamaged);
+	Health->OnDied.AddDynamic(this, &ALDCharacter::HandleDied);
+}
+
+void ALDCharacter::NotifyControllerChanged()
+{
+	Super::NotifyControllerChanged();
+
+	if (const APlayerController* PC = Cast<APlayerController>(Controller))
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+		{
+			if (DefaultMappingContext)
+			{
+				Subsystem->AddMappingContext(DefaultMappingContext, 0);
+			}
+		}
+	}
+}
+
+void ALDCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	if (UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(PlayerInputComponent))
+	{
+		if (MoveAction)
+		{
+			Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ALDCharacter::Move);
+		}
+		if (JumpAction)
+		{
+			Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ALDCharacter::JumpPressed);
+			Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ALDCharacter::JumpReleased);
+		}
+	}
+}
+
+void ALDCharacter::Move(const FInputActionValue& Value)
+{
+	if (bInputLocked || !Controller)
+	{
+		return;
+	}
+
+	const FVector2D Axis = Value.Get<FVector2D>();
+	const FRotator YawRotation(0.f, Controller->GetControlRotation().Yaw, 0.f);
+	const FVector Forward = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
+	const FVector Right = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
+
+	AddMovementInput(Forward, Axis.Y);
+	AddMovementInput(Right, Axis.X);
+}
+
+void ALDCharacter::JumpPressed()
+{
+	if (!bInputLocked)
+	{
+		Jump();
+	}
+}
+
+void ALDCharacter::JumpReleased()
+{
+	StopJumping();
+}
+
+void ALDCharacter::ApplyKnockback(FVector LaunchVelocity, bool bOverrideXY, bool bOverrideZ)
+{
+	LaunchCharacter(LaunchVelocity, bOverrideXY, bOverrideZ);
+}
+
+void ALDCharacter::HandleDamaged(int32 NewHealth, int32 Delta)
+{
+	if (NewHealth <= 0)
+	{
+		return; // HandleDied takes over.
+	}
+
+	// Hit-stun: no movement or jumping for the invulnerability window.
+	bInputLocked = true;
+	StopJumping();
+	GetWorldTimerManager().SetTimer(HitStunTimer, this, &ALDCharacter::EndHitStun, FMath::Max(Health->InvulnerableTime, 0.01f), false);
+	GetWorldTimerManager().SetTimer(FlashTimer, this, &ALDCharacter::TickFlash, FlashInterval, true);
+}
+
+void ALDCharacter::EndHitStun()
+{
+	bInputLocked = false;
+	GetWorldTimerManager().ClearTimer(FlashTimer);
+	GetMesh()->SetVisibility(true, true);
+}
+
+void ALDCharacter::TickFlash()
+{
+	GetMesh()->ToggleVisibility(true);
+}
+
+void ALDCharacter::HandleDied()
+{
+	bInputLocked = true;
+	GetWorldTimerManager().ClearTimer(FlashTimer);
+	GetWorldTimerManager().ClearTimer(HitStunTimer);
+
+	// Placeholder death: ragdoll the mesh and stop moving.
+	GetCharacterMovement()->DisableMovement();
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GetMesh()->SetVisibility(true, true);
+	GetMesh()->SetCollisionProfileName(TEXT("Ragdoll"));
+	GetMesh()->SetSimulatePhysics(true);
+
+	if (ALDGameMode* GM = GetWorld()->GetAuthGameMode<ALDGameMode>())
+	{
+		GM->HandlePlayerDeath(Controller);
+	}
+}
+
+void ALDCharacter::LDDamage(int32 Amount)
+{
+	Health->TakeHit(Amount);
+}
+
+void ALDCharacter::LDHeal(int32 Amount)
+{
+	Health->Heal(Amount);
+}
+
+void ALDCharacter::LDKill()
+{
+	Health->InvulnerableTime = 0.f;
+	Health->TakeHit(Health->GetHealth());
+	Health->InvulnerableTime = 0.2f;
+}
