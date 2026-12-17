@@ -97,6 +97,14 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputMappingContext> GameplayMappingContext;
 
+	/** Degrees per second that A/D (Q/D, or the stick's left/right) turn the character. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tuning|Movement")
+	float TurnRate = 220.f;
+
+	/** Speed when backing up, as a fraction of forward speed. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tuning|Movement", meta = (ClampMin = "0", ClampMax = "1"))
+	float BackwardSpeedScale = 0.6f;
+
 	/** Distance in front of the character where the punch lands (cm). */
 	UPROPERTY(EditDefaultsOnly, Category = "Tuning|Punch")
 	float PunchReach = 120.f;
