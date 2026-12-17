@@ -1,6 +1,8 @@
 #include "LDGate.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "LDEnemyZone.h"
+#include "EngineUtils.h"
 
 ALDGate::ALDGate()
 {
@@ -63,7 +65,22 @@ void ALDGate::BeginPlay()
 {
 	Super::BeginPlay();
 	ComputeHeights();
-	SnapDown();
+
+	// A gate that belongs to an enemy zone starts sunk and is raised by the zone.
+	// A gate no zone uses stays up as a solid wall.
+	for (TActorIterator<ALDEnemyZone> It(GetWorld()); It; ++It)
+	{
+		if (It->Gate == this)
+		{
+			SnapDown();
+			return;
+		}
+	}
+	Target = 1.f;
+	Alpha = 1.f;
+	Wall->SetRelativeLocation(FVector(0.f, 0.f, UpZ));
+	Wall->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Wall->SetVisibility(true);
 }
 
 void ALDGate::Raise()

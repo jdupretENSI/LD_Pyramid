@@ -25,14 +25,14 @@ ALDCharacter::ALDCharacter()
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.f);
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -96.f), FRotator(0.f, -90.f, 0.f));
 
-	// Tank controls: A/D turn the character, W/S move along its facing.
+	// Normal locomotion along a fixed level direction (MovementYaw); the character faces where it walks.
 	// The camera never rotates with it.
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationYaw = false;
 	bUseControllerRotationRoll = false;
 
 	UCharacterMovementComponent* Move = GetCharacterMovement();
-	Move->bOrientRotationToMovement = false;
+	Move->bOrientRotationToMovement = true;
 	Move->bUseControllerDesiredRotation = false;
 	Move->RotationRate = FRotator(0.f, 500.f, 0.f);
 	Move->JumpZVelocity = 700.f;
@@ -67,8 +67,8 @@ ALDCharacter::ALDCharacter()
 void ALDCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	// Blueprints saved before tank controls may still have this on.
-	GetCharacterMovement()->bOrientRotationToMovement = false;
+	// Blueprints saved during the tank-control version may have this off.
+	GetCharacterMovement()->bOrientRotationToMovement = true;
 	GetCharacterMovement()->bUseControllerDesiredRotation = false;
 	Health->OnDamaged.AddDynamic(this, &ALDCharacter::HandleDamaged);
 	Health->OnDied.AddDynamic(this, &ALDCharacter::HandleDied);
@@ -123,19 +123,11 @@ void ALDCharacter::Move(const FInputActionValue& Value)
 		return;
 	}
 
-	// Tank controls: X turns, Y moves along the character's own facing.
+	// Default third-person movement: relative to the camera's view (W = away from the camera).
 	const FVector2D Axis = Value.Get<FVector2D>();
-	if (!FMath::IsNearlyZero(Axis.X))
-	{
-		AddActorWorldRotation(FRotator(0.f, Axis.X * TurnRate * GetWorld()->GetDeltaSeconds(), 0.f));
-	}
-
-	float Forward = Axis.Y;
-	if (Forward < 0.f)
-	{
-		Forward *= BackwardSpeedScale;
-	}
-	AddMovementInput(GetActorForwardVector(), Forward);
+	const FRotator Basis(0.f, FollowCamera->GetComponentRotation().Yaw, 0.f);
+	AddMovementInput(FRotationMatrix(Basis).GetUnitAxis(EAxis::X), Axis.Y);
+	AddMovementInput(FRotationMatrix(Basis).GetUnitAxis(EAxis::Y), Axis.X);
 }
 
 void ALDCharacter::JumpPressed()
