@@ -33,10 +33,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tuning")
 	float SpinSpeed = 90.f;
 
+	/** The potion's mesh, shown at its own size (scale the Body component to resize). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tuning|Look")
+	TObjectPtr<UStaticMesh> PotionMesh;
+
+	/** Optional: replaces the mesh's first material. Leave empty to keep the mesh's own materials. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tuning|Look")
+	TObjectPtr<UMaterialInterface> PotionMaterial;
+
 	virtual void OnCheckpointSaved_Implementation() override;
 	virtual void OnCheckpointRestored_Implementation() override;
 
 protected:
+	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -52,11 +61,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<USceneComponent> Visual;
 
+	/** The potion's mesh (one mesh, e.g. SM_HealthPotion). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Body;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> Neck;
 
 	bool bCollected = false;
 	bool bCollectedAtCheckpoint = false;

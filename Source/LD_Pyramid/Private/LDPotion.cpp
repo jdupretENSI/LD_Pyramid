@@ -19,10 +19,20 @@ ALDPotion::ALDPotion()
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	Body->SetupAttachment(Visual);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
 
-	Neck = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Neck"));
-	Neck->SetupAttachment(Visual);
-	Neck->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+void ALDPotion::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	if (PotionMesh)
+	{
+		Body->SetStaticMesh(PotionMesh);
+	}
+	Body->EmptyOverrideMaterials();
+	if (PotionMaterial)
+	{
+		Body->SetMaterial(0, PotionMaterial);
+	}
 }
 
 void ALDPotion::BeginPlay()
