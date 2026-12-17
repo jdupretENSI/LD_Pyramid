@@ -51,6 +51,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tuning|Look")
 	TObjectPtr<UMaterialInterface> SpikeMaterial;
 
+	/**
+	 * On: Spike Mesh is placed once at its own size and keeps its own materials, and the hurtbox wraps it
+	 * (for artist-made spike meshes such as gates or tiles). Spike Area Extent, Spacing and Material are ignored.
+	 * Off: the area is tiled with cones scaled to Spike Spacing.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tuning|Look")
+	bool bUseMeshAsIs = false;
+
+	/** With Use Mesh As Is: how far the hurtbox reaches beyond the mesh on every side (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tuning|Look", meta = (EditCondition = "bUseMeshAsIs"))
+	float MeshHurtboxPadding = 10.f;
+
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;

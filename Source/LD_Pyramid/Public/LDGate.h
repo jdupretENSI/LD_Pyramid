@@ -31,6 +31,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tuning|Look")
 	TObjectPtr<UMaterialInterface> WallMaterial;
 
+	/**
+	 * On: Wall Mesh keeps its own size (artist meshes such as a spike gate) and rises by its own height.
+	 * Scale the actor to resize it. Wall Extent is ignored; Wall Material, if set, replaces the mesh's first material.
+	 * Off: the mesh is stretched to Wall Extent (made for the engine cube).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tuning|Look")
+	bool bUseMeshAsIs = false;
+
 	UFUNCTION(BlueprintCallable, Category = "Gate")
 	void Raise();
 
@@ -44,6 +52,11 @@ protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+
+	/** Wall Z offsets when fully up (base at floor) and fully down (top at floor). */
+	float UpZ = 200.f;
+	float DownZ = -200.f;
+	void ComputeHeights();
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<USceneComponent> Root;

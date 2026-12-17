@@ -1,6 +1,7 @@
 #include "LDFallingPlatform.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "GameFramework/Pawn.h"
 
 ALDFallingPlatform::ALDFallingPlatform()
@@ -26,11 +27,29 @@ void ALDFallingPlatform::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 
-	// Engine cube: 100 cm, pivot at its centre. Top surface at the actor origin.
 	if (PlatformMesh)
 	{
 		Mesh->SetStaticMesh(PlatformMesh);
 	}
+
+	if (bUseMeshAsIs && PlatformMesh)
+	{
+		// Artist mesh at its own size, centred on the actor, top surface at the actor origin.
+		Mesh->EmptyOverrideMaterials();
+		if (PlatformMaterial)
+		{
+			Mesh->SetMaterial(0, PlatformMaterial);
+		}
+		const FBox Bounds = PlatformMesh->GetBoundingBox();
+		const FVector Extent = Bounds.GetExtent();
+		Mesh->SetRelativeScale3D(FVector::OneVector);
+		Mesh->SetRelativeLocation(FVector(-Bounds.GetCenter().X, -Bounds.GetCenter().Y, -Bounds.Max.Z));
+		StandTrigger->SetBoxExtent(FVector(FMath::Max(Extent.X - 10.f, 10.f), FMath::Max(Extent.Y - 10.f, 10.f), 20.f));
+		StandTrigger->SetRelativeLocation(FVector(0.f, 0.f, 20.f));
+		return;
+	}
+
+	// Engine cube: 100 cm, pivot at its centre. Top surface at the actor origin.
 	if (PlatformMaterial)
 	{
 		Mesh->SetMaterial(0, PlatformMaterial);

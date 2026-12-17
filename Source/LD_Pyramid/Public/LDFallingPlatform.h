@@ -46,6 +46,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tuning|Look")
 	TObjectPtr<UMaterialInterface> PlatformMaterial;
 
+	/**
+	 * On: Platform Mesh keeps its own size (artist meshes such as scaffolding), its top sits at the actor origin
+	 * and the stand trigger covers its top. Scale the actor to resize it. Platform Extent is ignored;
+	 * Platform Material, if set, replaces the mesh's first material.
+	 * Off: the mesh is stretched to Platform Extent (made for the engine cube).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tuning|Look")
+	bool bUseMeshAsIs = false;
+
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;

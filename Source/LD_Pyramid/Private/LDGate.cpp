@@ -1,5 +1,6 @@
 #include "LDGate.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 
 ALDGate::ALDGate()
 {
@@ -14,6 +15,21 @@ ALDGate::ALDGate()
 	Wall->SetCollisionProfileName(TEXT("BlockAll"));
 }
 
+void ALDGate::ComputeHeights()
+{
+	if (bUseMeshAsIs && WallMesh)
+	{
+		const FBox Bounds = WallMesh->GetBoundingBox();
+		UpZ = -Bounds.Min.Z;   // mesh bottom sits on the floor
+		DownZ = -Bounds.Max.Z; // mesh top sits on the floor
+	}
+	else
+	{
+		UpZ = WallExtent.Z;
+		DownZ = -WallExtent.Z;
+	}
+}
+
 void ALDGate::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
@@ -21,18 +37,32 @@ void ALDGate::OnConstruction(const FTransform& Transform)
 	{
 		Wall->SetStaticMesh(WallMesh);
 	}
-	if (WallMaterial)
+	if (bUseMeshAsIs && WallMesh)
 	{
-		Wall->SetMaterial(0, WallMaterial);
+		Wall->EmptyOverrideMaterials();
+		if (WallMaterial)
+		{
+			Wall->SetMaterial(0, WallMaterial);
+		}
+		Wall->SetRelativeScale3D(FVector::OneVector);
 	}
-	Wall->SetRelativeScale3D(WallExtent / 50.f);
+	else
+	{
+		if (WallMaterial)
+		{
+			Wall->SetMaterial(0, WallMaterial);
+		}
+		Wall->SetRelativeScale3D(WallExtent / 50.f);
+	}
+	ComputeHeights();
 	// In the editor the wall is shown raised so it can be placed; in play it starts sunk.
-	Wall->SetRelativeLocation(FVector(0.f, 0.f, WallExtent.Z));
+	Wall->SetRelativeLocation(FVector(0.f, 0.f, UpZ));
 }
 
 void ALDGate::BeginPlay()
 {
 	Super::BeginPlay();
+	ComputeHeights();
 	SnapDown();
 }
 
@@ -54,7 +84,7 @@ void ALDGate::SnapDown()
 {
 	Target = 0.f;
 	Alpha = 0.f;
-	Wall->SetRelativeLocation(FVector(0.f, 0.f, -WallExtent.Z));
+	Wall->SetRelativeLocation(FVector(0.f, 0.f, DownZ));
 	Wall->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Wall->SetVisibility(false);
 	SetActorTickEnabled(false);
@@ -66,7 +96,7 @@ void ALDGate::Tick(float DeltaSeconds)
 	Alpha = FMath::FInterpConstantTo(Alpha, Target, DeltaSeconds, 1.f / MoveTime);
 	const float Eased = FMath::InterpEaseInOut(0.f, 1.f, Alpha, 2.f);
 	// From fully underground (top at floor) to fully up (base at floor).
-	Wall->SetRelativeLocation(FVector(0.f, 0.f, FMath::Lerp(-WallExtent.Z, WallExtent.Z, Eased)));
+	Wall->SetRelativeLocation(FVector(0.f, 0.f, FMath::Lerp(DownZ, UpZ, Eased)));
 
 	if (FMath::IsNearlyEqual(Alpha, Target))
 	{

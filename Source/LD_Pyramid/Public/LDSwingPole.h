@@ -56,6 +56,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tuning|Look")
 	TObjectPtr<UMaterialInterface> PoleMaterial;
 
+	/**
+	 * On: Pole Mesh keeps its own size (artist meshes such as SM_Pole). Its longest side is laid along the
+	 * actor's Y axis and centred, and the grab length follows the mesh. Scale the actor to resize it.
+	 * Pole Length is ignored; Pole Material, if set, replaces the mesh's first material.
+	 * Off: the mesh is squeezed to a thin bar of Pole Length (made for the engine cylinder).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tuning|Look")
+	bool bUseMeshAsIs = false;
+
 	/** Called by the character when Jump is pressed while hanging. */
 	void Release(ALDCharacter* Character, bool bLaunch);
 
@@ -68,6 +77,11 @@ protected:
 	void HandleOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
 
 	void TryGrab(ALDCharacter* Character);
+
+	/** Length of the bar actually used for grabbing: Pole Length, or the mesh's long side with Use Mesh As Is. */
+	float BarLength = 300.f;
+	FRotator MeshAsIsRotation = FRotator::ZeroRotator;
+	void ComputeBar();
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<USceneComponent> Root;
