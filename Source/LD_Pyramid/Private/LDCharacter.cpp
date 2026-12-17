@@ -25,13 +25,15 @@ ALDCharacter::ALDCharacter()
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.f);
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -96.f), FRotator(0.f, -90.f, 0.f));
 
-	// Character faces where it moves; the camera never rotates with it.
+	// Tank controls: A/D turn the character, W/S move along its facing.
+	// The camera never rotates with it.
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationYaw = false;
 	bUseControllerRotationRoll = false;
 
 	UCharacterMovementComponent* Move = GetCharacterMovement();
-	Move->bOrientRotationToMovement = true;
+	Move->bOrientRotationToMovement = false;
+	Move->bUseControllerDesiredRotation = false;
 	Move->RotationRate = FRotator(0.f, 500.f, 0.f);
 	Move->JumpZVelocity = 700.f;
 	Move->GravityScale = 1.75f;
@@ -65,6 +67,9 @@ ALDCharacter::ALDCharacter()
 void ALDCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	// Blueprints saved before tank controls may still have this on.
+	GetCharacterMovement()->bOrientRotationToMovement = false;
+	GetCharacterMovement()->bUseControllerDesiredRotation = false;
 	Health->OnDamaged.AddDynamic(this, &ALDCharacter::HandleDamaged);
 	Health->OnDied.AddDynamic(this, &ALDCharacter::HandleDied);
 }
@@ -118,13 +123,19 @@ void ALDCharacter::Move(const FInputActionValue& Value)
 		return;
 	}
 
+	// Tank controls: X turns, Y moves along the character's own facing.
 	const FVector2D Axis = Value.Get<FVector2D>();
-	const FRotator YawRotation(0.f, Controller->GetControlRotation().Yaw, 0.f);
-	const FVector Forward = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
-	const FVector Right = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
+	if (!FMath::IsNearlyZero(Axis.X))
+	{
+		AddActorWorldRotation(FRotator(0.f, Axis.X * TurnRate * GetWorld()->GetDeltaSeconds(), 0.f));
+	}
 
-	AddMovementInput(Forward, Axis.Y);
-	AddMovementInput(Right, Axis.X);
+	float Forward = Axis.Y;
+	if (Forward < 0.f)
+	{
+		Forward *= BackwardSpeedScale;
+	}
+	AddMovementInput(GetActorForwardVector(), Forward);
 }
 
 void ALDCharacter::JumpPressed()
