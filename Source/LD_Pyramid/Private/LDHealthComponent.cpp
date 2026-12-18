@@ -64,6 +64,20 @@ bool ULDHealthComponent::Heal(int32 Amount)
 	return true;
 }
 
+bool ULDHealthComponent::AddMaxHealth(int32 Amount)
+{
+	if (Amount <= 0 || IsDead())
+	{
+		return false;
+	}
+
+	MaxHealth += Amount;
+	const int32 Old = CurrentHealth;
+	CurrentHealth = FMath::Clamp(CurrentHealth + Amount, 0, MaxHealth);
+	OnHealed.Broadcast(CurrentHealth, CurrentHealth - Old);
+	return true;
+}
+
 void ULDHealthComponent::SetHealth(int32 NewHealth)
 {
 	const int32 Old = CurrentHealth;

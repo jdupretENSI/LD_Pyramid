@@ -44,6 +44,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Health")
 	bool Heal(int32 Amount = 1);
 
+	/** Raises max health by Amount and fills the new hearts. Returns false if dead. */
+	UFUNCTION(BlueprintCallable, Category = "Health")
+	bool AddMaxHealth(int32 Amount = 1);
+
 	/** Sets health directly (used on respawn). Does not fire events except OnHealed for UI refresh. */
 	UFUNCTION(BlueprintCallable, Category = "Health")
 	void SetHealth(int32 NewHealth);
